@@ -1,0 +1,50 @@
+name: render
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -oq short_cabai_github.zip
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0
+          pip install bpy==4.2.0 "numpy<2"
+      - run: python render.py ${{ matrix.bagian }} 20
+        env:
+          WIDTH: '540'
+          SAMPLES: '16'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frame-${{ matrix.bagian }}
+          path: out/*.png
+
+  gabung:
+    needs: render
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -oq short_cabai_github.zip
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frame-*
+          path: out
+          merge-multiple: true
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          test "$(ls out/*.png | wc -l)" -eq 777
+          ffmpeg -framerate 24 -i out/f%05d.png -i narasi.wav -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k cabai_karung.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-jadi
+          path: cabai_karung.mp4
